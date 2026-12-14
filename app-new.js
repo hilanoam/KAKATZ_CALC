@@ -21,7 +21,10 @@ const els = {
   s4_seniority: document.getElementById("s4_seniority"),
   s4_gamulA: document.getElementById("s4_gamulA"),
   s4_gamulB: document.getElementById("s4_gamulB"),
-
+  s2_stations: document.getElementById("s2_stations"),
+  s3_stations: document.getElementById("s3_stations"),
+  s4_stations: document.getElementById("s4_stations"),
+  s4_combatCommander: document.getElementById("s4_combatCommander"),
   calcBtn: document.getElementById("calcBtn"),
   resetBtn: document.getElementById("resetBtn"),
   pdfBtn: document.getElementById("pdfBtn"),
@@ -310,17 +313,101 @@ function gamulText(g) {
   if (g.b) parts.push("גמול ב׳");
   return parts.length ? parts.join(" + ") : "ללא גמול";
 }
+// מקצועות הזכאים לתוספת שכר
+const BONUS_PROFESSIONS = new Set([
+  "10145",
+  "10893",
+  "10895",
+  "20242",
+  "20213",
+  "20253",
+  "10185"
+]);
+
+const STATIONS_BONUS = 710;
+
+// חישוב תוספת לפי מקצוע ודרגה
+function professionBonus(rank, isOfficer = false) {
+  const profile = currentNcoProfile();
+
+  if (!profile) return 0;
+
+  const professionCode = String(profile.code).trim();
+
+  if (!BONUS_PROFESSIONS.has(professionCode)) {
+    return 0;
+  }
+
+  // קצינים
+  if (isOfficer) {
+    return 345;
+  }
+
+  const rankName = String(rank || "")
+    .replace(/[״׳"']/g, "")
+    .trim();
+
+  // רס"ל
+  if (rankName.startsWith("רסל")) {
+    return 345;
+  }
+
+  // רס"ר 0 ומעלה
+  if (
+    rankName.startsWith("רסר") ||
+    rankName.startsWith("רסמ") ||
+    rankName.startsWith("רסב") ||
+    rankName.startsWith("רנג")
+  ) {
+    return 465;
+  }
+
+  return 0;
+}
+
+// חישוב תוספת תחנות
+function stationsBonus(stage) {
+  return els[`s${stage}_stations`]?.checked
+    ? STATIONS_BONUS
+    : 0;
+}
+
+// הצגת תוספת תחנות בתיאור השכר
+function stationsText(stage) {
+  return stationsBonus(stage) > 0
+    ? ", כולל תוספת תחנות"
+    : "";
+}
+function combatCommanderBonus() {
+  if (!els.s4_combatCommander.checked) {
+    return 0;
+  }
+
+  const role = els.s4_role.value;
+
+  if (role === "mifkach") {
+    return 2373;
+  }
+
+  if (role === "pakad") {
+    return 2913;
+  }
+
+  return 0;
+}
 
 function calc() {
   clearResults();
 
   const stage2 = findStage2();
+
   if (!stage2) {
     warn("לא נמצאה התאמה בשלב 2 לפי דרגה, דירוג, ותק וגמול א׳.");
     return;
   }
 
   const stage3 = findStage3();
+
   if (!stage3) {
     warn("לא נמצאה התאמה בשלב 3 לפי דרגה, דירוג, ותק וגמולים.");
     return;
@@ -328,56 +415,237 @@ function calc() {
 
   const role = els.s4_role.value;
   let stage4 = null;
+
   if (role) {
     stage4 = findStage4();
+
     if (!stage4) {
       warn("לא נמצאה התאמה בשלב 4 לפי סוג המינוי, דירוג, ותק וגמולים.");
       return;
     }
   }
 
-  const s2Salary = Number(stage2.salary);
-  const s3Salary = Number(stage3.salary);
-  const s4Salary = stage4 ? Number(stage4.salary) : null;
+  // =====================================
+  // תוספות לפי מקצוע ודרגה
+  // =====================================
+
+  const s2ProfessionBonus = professionBonus(
+    els.s2_rank.value
+  );
+
+  const s3ProfessionBonus = professionBonus(
+    els.s3_rank.value
+  );
+
+  const s4ProfessionBonus = stage4
+    ? professionBonus("", true)
+    : 0;
+
+  // =====================================
+  // תוספות תחנות בכל שלב
+  // =====================================
+
+  const s2Stations = stationsBonus(2);
+  const s3Stations = stationsBonus(3);
+  const s4Stations = stationsBonus(4);
+
+  // =====================================
+  // שכר ללא תחנות, כולל תוספת מקצוע
+  // =====================================
+
+  const s2BaseSalary =
+    Number(stage2.salary) + s2ProfessionBonus;
+
+  const s3BaseSalary =
+    Number(stage3.salary) + s3ProfessionBonus;
+
+  const s4BaseSalary = stage4
+    ? Number(stage4.salary) + s4ProfessionBonus
+    : null;
+
+  // =====================================
+  // השכר המוצג בכל שלב כולל תחנות
+  // =====================================
+
+  const s2Salary = s2BaseSalary + s2Stations;
+
+  const s3Salary = s3BaseSalary + s3Stations;
+
+  const s4Salary = stage4
+    ? s4BaseSalary + s4Stations
+    : null;
+
+  // =====================================
+  // הפרשי שכר בין השלבים
+  // =====================================
 
   const delta23 = s3Salary - s2Salary;
-  const delta34 = s4Salary === null ? null : s4Salary - s3Salary;
-  const referenceSalary = Math.max(s2Salary, s3Salary);
-  const appointmentIsLower = s4Salary !== null && s4Salary < referenceSalary;
-  const finalPaid = s4Salary === null ? referenceSalary : Math.max(s2Salary, s3Salary, s4Salary);
-  const frozen = s4Salary !== null && s4Salary < referenceSalary;
-  const freezeAmount = frozen ? referenceSalary - s4Salary : 0;
 
-  const stage2Text = `${els.s2_rank.value}, דירוג ${els.s2_rating.value}, ${els.s2_seniority.value} שנות ותק, ${gamulText(stage2Gamul())}`;
-  const stage3Text = `${els.s3_rank.value}, דירוג ${els.s3_rating.value}, ${els.s3_seniority.value} שנות ותק, ${gamulText(stage3Gamul())}`;
+  const delta34 = s4Salary === null
+    ? null
+    : s4Salary - s3Salary;
+
+  // =====================================
+  // חישוב השכר המוגן ללא תחנות
+  // =====================================
+
+  const referenceSalary = Math.max(
+    s2BaseSalary,
+    s3BaseSalary
+  );
+
+  // =====================================
+  // חישוב ההקפאה ללא תחנות
+  // =====================================
+
+  const frozen =
+    s4BaseSalary !== null &&
+    s4BaseSalary < referenceSalary;
+
+  const freezeAmount = frozen
+    ? referenceSalary - s4BaseSalary
+    : 0;
+
+  const appointmentIsLower = frozen;
+
+  // =====================================
+  // חישוב שכר סופי
+  // תוספת תחנות לפי הבחירה בשלב הקצין
+  // =====================================
+
+  // תוספת מפקד לוחם
+  const commanderBonus = stage4
+    ? combatCommanderBonus()
+    : 0;
+
+  // שכר סופי כולל הקפאה, תחנות ומפקד לוחם
+  const finalPaid = s4BaseSalary === null
+    ? referenceSalary + s3Stations
+    : Math.max(
+        referenceSalary,
+        s4BaseSalary
+      ) + s4Stations + commanderBonus;
+  // =====================================
+  // תיאור הנתונים שנבחרו
+  // =====================================
+
+  const stage2Text =
+    `${els.s2_rank.value}, ` +
+    `דירוג ${els.s2_rating.value}, ` +
+    `${els.s2_seniority.value} שנות ותק, ` +
+    `${gamulText(stage2Gamul())}` +
+    `${stationsText(2)}`;
+
+  const stage3Text =
+    `${els.s3_rank.value}, ` +
+    `דירוג ${els.s3_rating.value}, ` +
+    `${els.s3_seniority.value} שנות ותק, ` +
+    `${gamulText(stage3Gamul())}` +
+    `${stationsText(3)}`;
+
+  // =====================================
+  // הצגת התוצאות בעיצוב המקורי
+  // =====================================
 
   let html = `<div class="calc">
-    ${stepRow(`שכר ברוטו <b>בתחילת</b> קורס קצינים (${stage2Text})`, s2Salary)}
-    <div class="line diff-line">${diffHtml(delta23)}</div>
-    ${stepRow(`שכר ברוטו <b>בסיום</b> קורס קצינים (${stage3Text})`, s3Salary)}
+
+    ${stepRow(
+      `שכר ברוטו <b>בתחילת</b> קורס קצינים (${stage2Text})`,
+      s2Salary
+    )}
+
+    <div class="line diff-line">
+      ${diffHtml(delta23)}
+    </div>
+
+    ${stepRow(
+      `שכר ברוטו <b>בסיום</b> קורס קצינים (${stage3Text})`,
+      s3Salary
+    )}
+
   `;
 
   if (role) {
-    const roleLabel = role === "mifkach" ? "מפקח" : "פקד";
-    const stage4Text = `${roleLabel}, דירוג ${els.s4_rating.value}, ${els.s4_seniority.value} שנות ותק, ${gamulText(stage4Gamul())}`;
+
+    const roleLabel = role === "mifkach"
+      ? "מפקח"
+      : "פקד";
+
+    const stage4Text =
+      `${roleLabel}, ` +
+      `דירוג ${els.s4_rating.value}, ` +
+      `${els.s4_seniority.value} שנות ותק, ` +
+      `${gamulText(stage4Gamul())}` +
+      `${stationsText(4)}`;
+
     html += `
-      <div class="line diff-line">${diffHtml(delta34 ?? 0)}</div>
-      ${stepRow(`שכר ברוטו לאחר מינוי (${stage4Text})`, s4Salary, appointmentIsLower ? "cancelled-salary" : "")}
+
+      <div class="line diff-line">
+        ${diffHtml(delta34 ?? 0)}
+      </div>
+
+      ${stepRow(
+        `שכר ברוטו לאחר מינוי (${stage4Text})`,
+        s4Salary,
+        appointmentIsLower
+          ? "cancelled-salary"
+          : ""
+      )}
+
       <div class="pay-box">
-        <div class="label">שכר ברוטו כקצין</div>
-        <div class="val"><span class="money-value"><span class="shekel-sign">₪</span><span class="money-number">${money(finalPaid)}</span></span></div>
-      </div>`;
+
+        <div class="label">
+          שכר ברוטו כקצין
+          ${commanderBonus > 0
+            ? "<br>כולל תוספת מפקד לוחם"
+            : ""}
+        </div>
+
+        <div class="val">
+          <span class="money-value">
+            <span class="shekel-sign">₪</span>
+            <span class="money-number">
+              ${money(finalPaid)}
+            </span>
+          </span>
+        </div>
+
+      </div>
+    `;
+
     if (frozen) {
-      html += `<div class="freeze-box">השכר יכלול הקפאה על סך <b>${money(freezeAmount)} ₪ ברוטו</b></div>`;
+      html += `
+        <div class="freeze-box">
+          השכר יכלול הקפאה על סך
+          <b>${money(freezeAmount)} ₪ ברוטו</b>
+        </div>
+      `;
     }
+
   } else {
-    html += `<div class="pay-box">
-      <div class="label">שכר בסיום הקורס</div>
-      <div class="val"><span class="money-value"><span class="shekel-sign">₪</span><span class="money-number">${money(finalPaid)}</span></span></div>
-    </div>`;
+
+    html += `
+      <div class="pay-box">
+
+        <div class="label">
+          שכר בסיום הקורס
+        </div>
+
+        <div class="val">
+          <span class="money-value">
+            <span class="shekel-sign">₪</span>
+            <span class="money-number">
+              ${money(finalPaid)}
+            </span>
+          </span>
+        </div>
+
+      </div>
+    `;
   }
 
   html += `</div>`;
+
   els.results.innerHTML = html;
 }
 
@@ -408,7 +676,10 @@ function resetAll() {
   els.s4_gamulA.checked = true;
   els.s4_gamulA.disabled = true;
   els.s4_gamulB.checked = false;
-
+  els.s2_stations.checked = false;
+  els.s3_stations.checked = false;
+  els.s4_stations.checked = false;
+  els.s4_combatCommander.checked = false;
   clearResults();
   syncCalcEnabled();
 }
@@ -437,12 +708,15 @@ function exportToPDF() {
 function wireEvents() {
   const profileChanged = () => {
     clearResults();
-
+    els.s2_stations.checked = false;
+    els.s3_stations.checked = false;
+    els.s4_stations.checked = false;
     els.s2_gamulA.checked = false;
     els.s3_gamulA.checked = false;
 
     els.s4_gamulA.checked = false;
     els.s4_gamulB.checked = false;
+    els.s4_combatCommander.checked = false;
 
     enforceGamulRules();
     [els.s2_rank,els.s2_rating,els.s2_seniority,els.s3_rank,els.s3_rating,els.s3_seniority].forEach(s => s.value = "");
@@ -529,7 +803,20 @@ function wireEvents() {
     clearResults();
     syncCalcEnabled();
   });
-
+  [
+  els.s2_stations,
+  els.s3_stations,
+  els.s4_stations
+  ].forEach(el => {
+    el.addEventListener("change", () => {
+      clearResults();
+      syncCalcEnabled();
+    });
+  });
+  els.s4_combatCommander.addEventListener("change", () => {
+    clearResults();
+    syncCalcEnabled();
+  });
   els.calcBtn.addEventListener("click", calc);
   els.resetBtn.addEventListener("click", resetAll);
   els.pdfBtn.addEventListener("click", exportToPDF);
