@@ -5,6 +5,11 @@ const els = {
   activity: document.getElementById("activity"),
   profession: document.getElementById("profession"),
   incentiveGroup: document.getElementById("incentiveGroup"),
+  s1_rank: document.getElementById("s1_rank"),
+  s1_rating: document.getElementById("s1_rating"),
+  s1_seniority: document.getElementById("s1_seniority"),
+  s1_gamulA: document.getElementById("s1_gamulA"),
+  s1_stations: document.getElementById("s1_stations"),
 
   s2_rank: document.getElementById("s2_rank"),
   s2_rating: document.getElementById("s2_rating"),
@@ -94,7 +99,12 @@ function currentNcoProfile() {
 function ncoRows() {
   return currentNcoProfile()?.rows || [];
 }
-
+function stage1Gamul() {
+  return {
+    a: !!els.s1_gamulA.checked,
+    b: false
+  };
+}
 function stage2Gamul() {
   return { a: !!els.s2_gamulA?.checked, b: false };
 }
@@ -166,7 +176,11 @@ function fillProfile() {
   if (!p) els.activity.value = "";
   document.getElementById("profileStatus").textContent = p && !["5","6","7","8"].includes(p.group) ? "אין טבלת שכר נגדים לקבוצת התמריץ הזו." : (!p && els.profession.value ? "יש לבחור מקצוע מהרשימה או להזין מספר מקצוע תקין." : "");
   const rows = p?.rows || [];
+    els.s1_rank.value = "";
+  els.s1_rating.value = "";
+  els.s1_seniority.value = "";
 
+  refreshStage1();
   setOptions(els.s2_rank, uniq(rowsForGamul(rows, stage2Gamul()).map(r => r.rank)), "בחרי דרגה");
   setOptions(els.s2_rating, [], "בחרי דירוג");
   setOptions(els.s2_seniority, [], "בחרי ותק");
@@ -180,6 +194,46 @@ function fillProfile() {
   setOptions(els.s4_seniority, [], "בחרי ותק");
   els.s4_rating.disabled = true;
   els.s4_seniority.disabled = true;
+}
+function refreshStage1() {
+
+  const rows = rowsForGamul(
+    ncoRows(),
+    stage1Gamul()
+  );
+
+  // דרגה
+  setOptions(
+    els.s1_rank,
+    uniq(rows.map(r => r.rank)),
+    "בחרי דרגה"
+  );
+
+  // דירוג
+  const byRank = rows.filter(r =>
+    same(r.rank, els.s1_rank.value)
+  );
+
+  setOptions(
+    els.s1_rating,
+    uniq(byRank.map(r => r.rating)),
+    "בחרי דירוג"
+  );
+
+  // ותק
+  const byRating = byRank.filter(r =>
+    same(r.rating, els.s1_rating.value)
+  );
+
+  const sens = uniq(
+    byRating.map(r => r.seniority)
+  ).sort((a, b) => Number(a) - Number(b));
+
+  setOptions(
+    els.s1_seniority,
+    sens,
+    "בחרי ותק"
+  );
 }
 
 function refreshStage2(preserve=true) {
@@ -249,6 +303,85 @@ function refreshStage3(preserve = true) {
 
   if (preserve && optionExists(els.s3_seniority, oldSen)) {
     els.s3_seniority.value = oldSen;
+  }
+}
+
+function syncStage2FromStage1(field) {
+
+  // העתקת תוספת תחנות
+  if (field === "stations") {
+    els.s2_stations.checked =
+      els.s1_stations.checked;
+
+    syncStage3FromStage2("stations");
+    return;
+  }
+
+  // העתקת גמול א'
+  if (field === "gamulA") {
+    els.s2_gamulA.checked =
+      els.s1_gamulA.checked;
+  }
+
+  refreshStage2(true);
+
+  // מילוי אוטומטי של הדרגה העוקבת
+  if (field === "rank") {
+
+    const nextRank = getNextRank(els.s1_rank.value);
+
+    els.s2_rank.value =
+      optionExists(els.s2_rank, nextRank)
+        ? nextRank
+        : "";
+
+    refreshStage2(true);
+  }
+
+  // העתקת דירוג
+  if (
+    field === "rank" ||
+    field === "rating"
+  ) {
+
+    els.s2_rating.value =
+      optionExists(
+        els.s2_rating,
+        els.s1_rating.value
+      )
+        ? els.s1_rating.value
+        : "";
+
+    refreshStage2(true);
+  }
+
+  // העתקת ותק
+  if (
+    field === "rank" ||
+    field === "rating" ||
+    field === "seniority"
+  ) {
+
+    els.s2_seniority.value =
+      optionExists(
+        els.s2_seniority,
+        els.s1_seniority.value
+      )
+        ? els.s1_seniority.value
+        : "";
+  }
+
+  // המשך המילוי האוטומטי לשלב 3
+  syncStage3FromStage2(field);
+
+  // עדכון שלב הקצונה
+  refreshStage4(true);
+
+  if (
+    field === "rank" ||
+    field === "rating"
+  ) {
+    syncStage4RatingFromStage3();
   }
 }
 
@@ -388,6 +521,25 @@ function refreshStage4(preserve = true) {
   }
 }
 
+function findStage1() {
+
+  const g = stage1Gamul();
+
+  return ncoRows().find(r =>
+
+    same(r.rank, els.s1_rank.value) &&
+
+    same(r.rating, els.s1_rating.value) &&
+
+    same(r.seniority, els.s1_seniority.value) &&
+
+    !!r.gamul_a === g.a &&
+
+    !!r.gamul_b === false
+
+  ) || null;
+}
+
 function findStage2() {
   const g = stage2Gamul();
   return ncoRows().find(r =>
@@ -421,21 +573,50 @@ function findStage4() {
 }
 
 function syncCalcEnabled() {
+
+  const stage1Ok = !!(
+    ncoRows().length &&
+    els.s1_rank.value &&
+    els.s1_rating.value &&
+    els.s1_seniority.value
+  );
+
   const stage2Ok = !!(
     ncoRows().length &&
     els.s2_rank.value &&
     els.s2_rating.value &&
     els.s2_seniority.value
   );
+
   const stage3Ok = !!(
     els.s3_rank.value &&
     els.s3_rating.value &&
     els.s3_seniority.value
   );
+
   const role = els.s4_role.value;
-  const stage4Ok = !role || !!(els.s4_rating.value && els.s4_seniority.value);
-  els.calcBtn.disabled = !(stage2Ok && stage3Ok && stage4Ok);
+
+  const stage4Ok = !role || !!(
+    els.s4_rating.value &&
+    els.s4_seniority.value
+  );
+
+  const canCalculate =
+    stage1Ok &&
+    stage2Ok &&
+    stage3Ok &&
+    stage4Ok;
+
+  els.calcBtn.disabled = !canCalculate;
+
+  // חישוב אוטומטי
+  if (canCalculate) {
+    calc();
+  } else {
+    clearResults();
+  }
 }
+
 
 function stepRow(label, value, extraClass="") {
   return `<div class="line ${extraClass}">
@@ -547,7 +728,12 @@ function combatCommanderBonus() {
 
 function calc() {
   clearResults();
+    const stage1 = findStage1();
 
+  if (!stage1) {
+    warn("לא נמצאה התאמה בשלב 1 לפי דרגה, דירוג, ותק וגמול א׳.");
+    return;
+  }
   const stage2 = findStage2();
 
   if (!stage2) {
@@ -577,6 +763,9 @@ function calc() {
   // =====================================
   // תוספות לפי מקצוע ודרגה
   // =====================================
+  const s1ProfessionBonus = professionBonus(
+    els.s1_rank.value
+  );
 
   const s2ProfessionBonus = professionBonus(
     els.s2_rank.value
@@ -593,7 +782,7 @@ function calc() {
   // =====================================
   // תוספות תחנות בכל שלב
   // =====================================
-
+  const s1Stations = stationsBonus(1);
   const s2Stations = stationsBonus(2);
   const s3Stations = stationsBonus(3);
   const s4Stations = stationsBonus(4);
@@ -601,6 +790,8 @@ function calc() {
   // =====================================
   // שכר ללא תחנות, כולל תוספת מקצוע
   // =====================================
+  const s1BaseSalary =
+    Number(stage1.salary) + s1ProfessionBonus;
 
   const s2BaseSalary =
     Number(stage2.salary) + s2ProfessionBonus;
@@ -615,6 +806,7 @@ function calc() {
   // =====================================
   // השכר המוצג בכל שלב כולל תחנות
   // =====================================
+  const s1Salary = s1BaseSalary + s1Stations;
 
   const s2Salary = s2BaseSalary + s2Stations;
 
@@ -639,6 +831,7 @@ function calc() {
   // =====================================
 
   const referenceSalary = Math.max(
+    s1BaseSalary,
     s2BaseSalary,
     s3BaseSalary
   );
@@ -677,6 +870,12 @@ function calc() {
   // =====================================
   // תיאור הנתונים שנבחרו
   // =====================================
+  const stage1Text =
+    `${els.s1_rank.value}, ` +
+    `דירוג ${els.s1_rating.value}, ` +
+    `${els.s1_seniority.value} שנות ותק, ` +
+    `${gamulText(stage1Gamul())}` +
+    `${stationsText(1)}`;
 
   const stage2Text =
     `${els.s2_rank.value}, ` +
@@ -697,6 +896,10 @@ function calc() {
   // =====================================
 
   let html = `<div class="calc">
+    ${stepRow(
+      `שכר ברוטו <b>בתפקיד הנוכחי</b> (${stage1Text})`,
+      s1Salary
+    )}
 
     ${stepRow(
       `שכר ברוטו <b>בתחילת</b> קורס קצינים (${stage2Text})`,
@@ -830,6 +1033,12 @@ function resetAll() {
   els.s4_stations.checked = false;
   els.s4_combatCommander.checked = false;
   clearResults();
+    setOptions(els.s1_rank, [], "בחרי דרגה");
+  setOptions(els.s1_rating, [], "בחרי דירוג");
+  setOptions(els.s1_seniority, [], "בחרי ותק");
+
+  els.s1_gamulA.checked = false;
+  els.s1_stations.checked = false;
   syncCalcEnabled();
 }
 
@@ -892,6 +1101,8 @@ function syncStage4RatingFromStage3() {
 function wireEvents() {
   const profileChanged = () => {
     clearResults();
+    els.s1_gamulA.checked = false;
+    els.s1_stations.checked = false;
     els.s2_stations.checked = false;
     els.s3_stations.checked = false;
     els.s4_stations.checked = false;
@@ -910,7 +1121,48 @@ function wireEvents() {
   els.profession.addEventListener("input", () => { els.activity.value = ""; profileChanged(); });
   els.activity.addEventListener("change", profileChanged);
 
+  els.s1_rank.addEventListener("change", () => {
+    clearResults();
 
+    refreshStage1();
+    syncStage2FromStage1("rank");
+
+    syncCalcEnabled();
+  });
+
+  els.s1_rating.addEventListener("change", () => {
+    clearResults();
+
+    refreshStage1();
+    syncStage2FromStage1("rating");
+
+    syncCalcEnabled();
+  });
+
+  els.s1_seniority.addEventListener("change", () => {
+    clearResults();
+
+    syncStage2FromStage1("seniority");
+
+    syncCalcEnabled();
+  });
+
+  els.s1_gamulA.addEventListener("change", () => {
+    clearResults();
+
+    refreshStage1();
+    syncStage2FromStage1("gamulA");
+
+    syncCalcEnabled();
+  });
+
+  els.s1_stations.addEventListener("change", () => {
+    clearResults();
+
+    syncStage2FromStage1("stations");
+
+    syncCalcEnabled();
+  });
   els.s2_rank.addEventListener("change", () => {
     clearResults();
 
@@ -959,7 +1211,19 @@ function wireEvents() {
 
     syncCalcEnabled();
   });
+  els.s3_gamulA.addEventListener("change", () => {
+    clearResults();
 
+    refreshStage3(true);
+
+    syncCalcEnabled();
+  });
+
+  els.s3_seniority.addEventListener("change", () => {
+    clearResults();
+
+    syncCalcEnabled();
+  });
   els.s3_rank.addEventListener("change", () => {
     clearResults();
 
