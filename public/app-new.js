@@ -110,10 +110,35 @@ function rowsForGamul(rows, gamul) {
 }
 
 function getNextRank(stage2Rank) {
-  if (stage2Rank === 'רס"מ 0') return 'רס"מ 3';
-  if (stage2Rank === 'רס"מ 3') return 'רס"מ 5';
-  if (stage2Rank === 'רס"מ 5') return 'רס"מ 5';
-  return "";
+  const rankOrder = [
+    'רס"ל 0',
+    'רס"ל 2',
+    'רס"ר 0',
+    'רס"ר 2',
+    'רס"ר 4',
+    'רס"ר 6',
+    'רס"ר 8',
+    'רס"מ 0',
+    'רס"מ 3',
+    'רס"מ 5',
+    'רס"ב 0',
+    'רס"ב 3',
+    'רס"ב 5'
+  ];
+
+  // דרגות שבהן אין קידום אוטומטי
+  if (
+    stage2Rank === 'רס"מ 5' ||
+    stage2Rank === 'רס"ב 5'
+  ) {
+    return stage2Rank;
+  }
+
+  const index = rankOrder.indexOf(stage2Rank);
+
+  if (index === -1) return "";
+
+  return rankOrder[index + 1] || stage2Rank;
 }
 
 function optionExists(selectEl, value){
@@ -174,33 +199,115 @@ function refreshStage2(preserve=true) {
   if (preserve && optionExists(els.s2_seniority, oldSen)) els.s2_seniority.value = oldSen;
 }
 
-function refreshStage3(preserve=true) {
+function refreshStage3(preserve = true) {
   const rows = rowsForGamul(ncoRows(), stage3Gamul());
-  const oldRank = els.s3_rank.value, oldRating = els.s3_rating.value, oldSen = els.s3_seniority.value;
 
-  setOptions(els.s3_rank, uniq(rows.map(r => r.rank)), "בחרי דרגה");
+  const oldRank = els.s3_rank.value;
+  const oldRating = els.s3_rating.value;
+  const oldSen = els.s3_seniority.value;
 
-  // חוק הדרגות: ברירת המחדל לשלב 3 נגזרת מדרגת שלב 2
-  const nextRank = getNextRank(els.s2_rank.value);
-  if (nextRank && optionExists(els.s3_rank, nextRank)) {
-    els.s3_rank.value = nextRank;
-  } else if (preserve && optionExists(els.s3_rank, oldRank)) {
+  // דרגה
+  setOptions(
+    els.s3_rank,
+    uniq(rows.map(r => r.rank)),
+    "בחרי דרגה"
+  );
+
+  if (preserve && optionExists(els.s3_rank, oldRank)) {
     els.s3_rank.value = oldRank;
   }
 
-  const byRank = rows.filter(r => same(r.rank, els.s3_rank.value));
-  setOptions(els.s3_rating, uniq(byRank.map(r => r.rating)), "בחרי דירוג");
-  if (preserve && optionExists(els.s3_rating, oldRating)) els.s3_rating.value = oldRating;
+  // דירוג
+  const byRank = rows.filter(r =>
+    same(r.rank, els.s3_rank.value)
+  );
 
-  const byRating = byRank.filter(r => same(r.rating, els.s3_rating.value));
-  const sens = uniq(byRating.map(r => r.seniority)).sort((a,b)=>Number(a)-Number(b));
-  setOptions(els.s3_seniority, sens, "בחרי ותק");
+  setOptions(
+    els.s3_rating,
+    uniq(byRank.map(r => r.rating)),
+    "בחרי דירוג"
+  );
 
-  const s2sen = els.s2_seniority.value;
-  if (s2sen && optionExists(els.s3_seniority, s2sen)) {
-    els.s3_seniority.value = s2sen;
-  } else if (preserve && optionExists(els.s3_seniority, oldSen)) {
+  if (preserve && optionExists(els.s3_rating, oldRating)) {
+    els.s3_rating.value = oldRating;
+  }
+
+  // ותק
+  const byRating = byRank.filter(r =>
+    same(r.rating, els.s3_rating.value)
+  );
+
+  const sens = uniq(
+    byRating.map(r => r.seniority)
+  ).sort((a, b) => Number(a) - Number(b));
+
+  setOptions(
+    els.s3_seniority,
+    sens,
+    "בחרי ותק"
+  );
+
+  if (preserve && optionExists(els.s3_seniority, oldSen)) {
     els.s3_seniority.value = oldSen;
+  }
+}
+
+function syncStage3FromStage2(field) {
+
+  // העתקת גמול א'
+  if (field === "gamulA") {
+    els.s3_gamulA.checked = els.s2_gamulA.checked;
+  }
+
+  // העתקת תוספת תחנות
+  if (field === "stations") {
+    els.s3_stations.checked = els.s2_stations.checked;
+    return;
+  }
+
+  refreshStage3(true);
+
+  // מילוי הדרגה הבאה
+  if (field === "rank") {
+    const nextRank = getNextRank(els.s2_rank.value);
+
+    if (optionExists(els.s3_rank, nextRank)) {
+      els.s3_rank.value = nextRank;
+    } else {
+      els.s3_rank.value = "";
+    }
+
+    refreshStage3(true);
+  }
+
+  // העתקת דירוג
+  if (field === "rank" || field === "rating") {
+    if (
+      optionExists(
+        els.s3_rating,
+        els.s2_rating.value
+      )
+    ) {
+      els.s3_rating.value = els.s2_rating.value;
+    }
+
+    refreshStage3(true);
+  }
+
+  // העתקת ותק
+  if (
+    field === "rank" ||
+    field === "rating" ||
+    field === "seniority"
+  ) {
+    if (
+      optionExists(
+        els.s3_seniority,
+        els.s2_seniority.value
+      )
+    ) {
+      els.s3_seniority.value = els.s2_seniority.value;
+    }
   }
 }
 
@@ -209,33 +316,75 @@ function officerRowsForStage4() {
   return OFFICER_DATA[els.activity.value]?.[els.s4_role.value] || [];
 }
 
-function refreshStage4(preserve=true) {
+function refreshStage4(preserve = true) {
   const role = els.s4_role.value;
+
+  // שמירת הבחירות הקיימות
+  const oldRating = els.s4_rating.value;
+  const oldSen = els.s4_seniority.value;
+
   if (!role) {
     setOptions(els.s4_rating, [], "בחרי דירוג");
     setOptions(els.s4_seniority, [], "בחרי ותק");
+
     els.s4_rating.disabled = true;
     els.s4_seniority.disabled = true;
+
     return;
   }
 
-  const rows = rowsForGamul(officerRowsForStage4(), stage4Gamul());
-  const oldRating = els.s4_rating.value, oldSen = els.s4_seniority.value;
+  const rows = rowsForGamul(
+    officerRowsForStage4(),
+    stage4Gamul()
+  );
 
-  setOptions(els.s4_rating, uniq(rows.map(r => r.rating)).sort((a,b)=>Number(a)-Number(b)), "בחרי דירוג");
+  // עדכון רשימת הדירוגים
+  setOptions(
+    els.s4_rating,
+    uniq(rows.map(r => r.rating)),
+    "בחרי דירוג"
+  );
+
   els.s4_rating.disabled = false;
-  if (preserve && optionExists(els.s4_rating, oldRating)) els.s4_rating.value = oldRating;
 
-  const byRating = rows.filter(r => same(r.rating, els.s4_rating.value));
-  const sens = uniq(byRating.map(r => r.seniority)).sort((a,b)=>Number(a)-Number(b));
-  setOptions(els.s4_seniority, sens, "בחרי ותק");
+  // שמירת הדירוג שנבחר
+  if (preserve && optionExists(els.s4_rating, oldRating)) {
+    els.s4_rating.value = oldRating;
+  }
+
+  // עדכון רשימת הוותק בהתאם לדירוג
+  const byRating = rows.filter(r =>
+    same(r.rating, els.s4_rating.value)
+  );
+
+  const sens = uniq(
+    byRating.map(r => r.seniority)
+  ).sort((a, b) => Number(a) - Number(b));
+
+  setOptions(
+    els.s4_seniority,
+    sens,
+    "בחרי ותק"
+  );
+
   els.s4_seniority.disabled = false;
 
-  const s2sen = els.s2_seniority.value;
-  if (s2sen && optionExists(els.s4_seniority, s2sen)) {
-    els.s4_seniority.value = s2sen;
-  } else if (preserve && optionExists(els.s4_seniority, oldSen)) {
+  // עדיפות לוותק שנבחר ידנית בשלב 4
+  if (
+    preserve &&
+    oldSen &&
+    optionExists(els.s4_seniority, oldSen)
+  ) {
     els.s4_seniority.value = oldSen;
+
+  } else if (
+    els.s2_seniority.value &&
+    optionExists(
+      els.s4_seniority,
+      els.s2_seniority.value
+    )
+  ) {
+    els.s4_seniority.value = els.s2_seniority.value;
   }
 }
 
@@ -704,6 +853,41 @@ function exportToPDF() {
   }
   window.print();
 }
+function syncStage4RatingFromStage3() {
+
+  // אם טרם נבחר מפקח או פקד
+  if (!els.s4_role.value) return;
+
+  const normalize = value =>
+    String(value || "")
+      .replace(/[״׳"']/g, "")
+      .trim();
+
+  const ratingMap = {
+    "אקדמאי ישים": "דממ",
+    "אחיד": "אחיד"
+  };
+
+  const stage3Rating = normalize(
+    els.s3_rating.value
+  );
+
+  const targetRating = ratingMap[stage3Rating];
+
+  if (!targetRating) return;
+
+  const matchingOption = [
+    ...els.s4_rating.options
+  ].find(option =>
+    normalize(option.value) === targetRating
+  );
+
+  if (matchingOption) {
+    els.s4_rating.value = matchingOption.value;
+
+    refreshStage4(true);
+  }
+}
 
 function wireEvents() {
   const profileChanged = () => {
@@ -726,65 +910,89 @@ function wireEvents() {
   els.profession.addEventListener("input", () => { els.activity.value = ""; profileChanged(); });
   els.activity.addEventListener("change", profileChanged);
 
-  els.s2_gamulA.addEventListener("change", () => {
-    clearResults();
-    enforceGamulRules("s2");
-    refreshStage2(true);
-    refreshStage3(true);
-    refreshStage4(true);
-    syncCalcEnabled();
-  });
 
   els.s2_rank.addEventListener("change", () => {
     clearResults();
+
     refreshStage2(true);
-    refreshStage3(true);
+
+    syncStage3FromStage2("rank");
+
     refreshStage4(true);
+    syncStage4RatingFromStage3();
+
     syncCalcEnabled();
   });
 
   els.s2_rating.addEventListener("change", () => {
     clearResults();
+
     refreshStage2(true);
+
+    syncStage3FromStage2("rating");
+
+    syncStage4RatingFromStage3();
+
     syncCalcEnabled();
   });
 
   els.s2_seniority.addEventListener("change", () => {
     clearResults();
-    refreshStage3(true);
+
+    syncStage3FromStage2("seniority");
+
     refreshStage4(true);
+
     syncCalcEnabled();
   });
-
-  els.s3_gamulA.addEventListener("change", () => {
+  
+  els.s2_gamulA.addEventListener("change", () => {
     clearResults();
-    refreshStage3(true);
+
+    enforceGamulRules();
+
+    refreshStage2(true);
+
+    syncStage3FromStage2("gamulA");
+
+    refreshStage4(true);
+
     syncCalcEnabled();
   });
 
   els.s3_rank.addEventListener("change", () => {
     clearResults();
+
     refreshStage3(true);
+
+    syncStage4RatingFromStage3();
+
     syncCalcEnabled();
   });
 
   els.s3_rating.addEventListener("change", () => {
     clearResults();
-    refreshStage3(true);
-    syncCalcEnabled();
-  });
 
-  els.s3_seniority.addEventListener("change", () => {
-    clearResults();
+    refreshStage3(true);
+
+    syncStage4RatingFromStage3();
+
     syncCalcEnabled();
   });
 
   els.s4_role.addEventListener("change", () => {
     clearResults();
-    enforceGamulRules("s4");
+
+    enforceGamulRules();
+
     refreshStage4(false);
+
+    syncStage4RatingFromStage3();
+
     syncCalcEnabled();
   });
+
+ 
 
   [els.s4_gamulA, els.s4_gamulB].forEach(el => el.addEventListener("change", () => {
     clearResults();
@@ -803,16 +1011,23 @@ function wireEvents() {
     clearResults();
     syncCalcEnabled();
   });
-  [
-  els.s2_stations,
-  els.s3_stations,
-  els.s4_stations
-  ].forEach(el => {
-    el.addEventListener("change", () => {
+  els.s2_stations.addEventListener("change", () => {
       clearResults();
+
+      syncStage3FromStage2("stations");
+
       syncCalcEnabled();
     });
-  });
+
+    [
+      els.s3_stations,
+      els.s4_stations
+    ].forEach(el => {
+      el.addEventListener("change", () => {
+        clearResults();
+        syncCalcEnabled();
+      });
+    });
   els.s4_combatCommander.addEventListener("change", () => {
     clearResults();
     syncCalcEnabled();
