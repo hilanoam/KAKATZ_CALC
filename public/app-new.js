@@ -594,9 +594,8 @@ function syncCalcEnabled() {
     els.s3_seniority.value
   );
 
-  const role = els.s4_role.value;
-
-  const stage4Ok = !role || !!(
+  const stage4Ok = !!(
+    els.s4_role.value &&
     els.s4_rating.value &&
     els.s4_seniority.value
   );
@@ -655,6 +654,24 @@ const BONUS_PROFESSIONS = new Set([
 ]);
 
 const STATIONS_BONUS = 710;
+const NEW_AGREEMENT_PROFESSIONS = new Set([
+  "20107",
+  "20147"
+]);
+
+const NEW_AGREEMENT_BONUS = 2000;
+
+function newAgreementBonus() {
+  const profile = currentNcoProfile();
+
+  if (!profile) return 0;
+
+  const professionCode = String(profile.code).trim();
+
+  return NEW_AGREEMENT_PROFESSIONS.has(professionCode)
+    ? NEW_AGREEMENT_BONUS
+    : 0;
+}
 
 // חישוב תוספת לפי מקצוע ודרגה
 function professionBonus(rank, isOfficer = false) {
@@ -859,14 +876,16 @@ function calc() {
   const commanderBonus = stage4
     ? combatCommanderBonus()
     : 0;
-
+  const agreementBonus = stage4
+    ? newAgreementBonus()
+    : 0;
   // שכר סופי כולל הקפאה, תחנות ומפקד לוחם
   const finalPaid = s4BaseSalary === null
-    ? referenceSalary + s3Stations
-    : Math.max(
-        referenceSalary,
-        s4BaseSalary
-      ) + s4Stations + commanderBonus;
+  ? s3Salary
+  : Math.max(
+      referenceSalary,
+      s4BaseSalary
+    ) + s4Stations + commanderBonus + agreementBonus;
   // =====================================
   // תיאור הנתונים שנבחרו
   // =====================================
@@ -948,8 +967,13 @@ function calc() {
 
         <div class="label">
           שכר ברוטו כקצין
+
           ${commanderBonus > 0
             ? "<br>כולל תוספת מפקד לוחם"
+            : ""}
+
+          ${agreementBonus > 0
+            ? "<br>כולל תוספת בסך 2,000 ₪ בגין הסכמי השכר החדשים שנחתמו ב־1.10"
             : ""}
         </div>
 
