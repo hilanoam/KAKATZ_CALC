@@ -84,7 +84,6 @@ function emptyState() {
     <div class="empty-state">
       <div class="empty-icon"><i class="fa-solid fa-calculator"></i></div>
       <strong>התוצאה תופיע כאן</strong>
-      <span>מלאי את השדות ולחצי על “חשב שכר”.</span>
     </div>`;
 }
 

@@ -480,3 +480,14 @@ select:disabled{background:rgba(239,244,251,.76);color:#8b95a8;cursor:not-allowe
 
 #profileStatus{grid-column:1/-1;color:var(--warning);font-size:14px}
 #profileStatus:empty{display:none}
+#calcBtn {
+  display: none !important;
+}
+.actions {
+  grid-template-columns: 1fr;
+}
+
+#pdfBtn {
+  width: 100%;
+  grid-column: 1 / -1;
+}
