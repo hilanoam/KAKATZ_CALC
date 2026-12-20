@@ -1029,6 +1029,7 @@ function resetAll() {
   if (!NCO_DATA) return;
 
   els.profession.value = "";
+  filterProfessions();
   setOptions(els.activity, ["פעילות ג'", "שיטור חדש", "רמה ב'", "רמה א'", "רמה א'+"], "בחרי רמת פעילות");
   els.activity.value = "";
   els.activity.disabled = true;
@@ -1122,6 +1123,40 @@ function syncStage4RatingFromStage3() {
   }
 }
 
+function filterProfessions(query = "") {
+
+  const list = document.getElementById("professionList");
+
+  const normalize = value =>
+    String(value ?? "")
+      .replace(/[״׳"'–-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+
+  const search = normalize(query);
+
+  const filtered = window.SALARY_DATA.professions.filter(p => {
+
+    const code = normalize(p.code);
+    const name = normalize(p.name);
+    const fullText = `${code} ${name}`;
+
+    return fullText.includes(search);
+  });
+
+  list.innerHTML = "";
+
+  filtered.forEach(p => {
+
+    const option = document.createElement("option");
+
+    option.value = `${p.code} – ${p.name}`;
+    option.label = `${p.code} – ${p.name}`;
+
+    list.appendChild(option);
+  });
+}
 function wireEvents() {
   const profileChanged = () => {
     clearResults();
@@ -1142,7 +1177,14 @@ function wireEvents() {
     fillProfile();
     syncCalcEnabled();
   };
-  els.profession.addEventListener("input", () => { els.activity.value = ""; profileChanged(); });
+  els.profession.addEventListener("input", () => {
+
+    filterProfessions(els.profession.value);
+
+    els.activity.value = "";
+
+    profileChanged();
+  });
   els.activity.addEventListener("change", profileChanged);
 
   els.s1_rank.addEventListener("change", () => {
@@ -1331,12 +1373,7 @@ async function init() {
   try {
     NCO_DATA = window.SALARY_DATA.nco;
     OFFICER_DATA = window.SALARY_DATA.officer;
-    const list = document.getElementById("professionList");
-    window.SALARY_DATA.professions.forEach(p => {
-      const o = document.createElement("option");
-      o.value = `${p.code} – ${p.name}`;
-      list.appendChild(o);
-    });
+    filterProfessions();
     wireEvents();
     resetAll();
   } catch (err) { console.error(err); warn("שגיאה בטעינת נתוני השכר."); }
