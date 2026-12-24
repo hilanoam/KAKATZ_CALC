@@ -491,3 +491,31 @@ select:disabled{background:rgba(239,244,251,.76);color:#8b95a8;cursor:not-allowe
   width: 100%;
   grid-column: 1 / -1;
 }
+.result-stage {
+  margin-top: 12px;
+}
+
+.result-stage-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 5px;
+  padding-right: 8px;
+}
+
+.result-stage .line {
+  margin-top: 0;
+}
+.result-stage-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #173b70;
+  background: #e8f0fc;
+  border-right: 5px solid #24559b;
+  border-radius: 5px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}.result-stage {
+  margin-top: 18px;
+}
+

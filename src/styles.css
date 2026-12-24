@@ -440,3 +440,16 @@ select:focus {
 .result-value {
   direction: ltr;
 }
+.result-stage-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #173b70;
+  background: #e8f0fc;
+  border-right: 5px solid #24559b;
+  border-radius: 5px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}.result-stage {
+  margin-top: 18px;
+}
+

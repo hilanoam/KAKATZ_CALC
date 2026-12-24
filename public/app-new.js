@@ -616,11 +616,21 @@ function syncCalcEnabled() {
 }
 
 
-function stepRow(label, value, extraClass="") {
-  return `<div class="line ${extraClass}">
-    <div class="label">${label}</div>
-    <div class="val">₪ ${money(value)}</div>
-  </div>`;
+function stepRow(label, value, extraClass = "", stageTitle = "") {
+  return `
+    <div class="result-stage">
+      ${stageTitle ? `
+        <div class="result-stage-title">
+          ${stageTitle}
+        </div>
+      ` : ""}
+
+      <div class="line ${extraClass}">
+        <div class="label">${label}</div>
+        <div class="val">₪ ${money(value)}</div>
+      </div>
+    </div>
+  `;
 }
 
 function diffHtml(delta) {
@@ -914,14 +924,19 @@ function calc() {
   // =====================================
 
   let html = `<div class="calc">
+
     ${stepRow(
       `שכר ברוטו <b>בתפקיד הנוכחי</b> (${stage1Text})`,
-      s1Salary
+      s1Salary,
+      "",
+      "שלב 1 – לפני קורס קצינים"
     )}
 
     ${stepRow(
       `שכר ברוטו <b>בתחילת</b> קורס קצינים (${stage2Text})`,
-      s2Salary
+      s2Salary,
+      "",
+      "שלב 2 – תחילת קורס קצינים"
     )}
 
     <div class="line diff-line">
@@ -930,10 +945,12 @@ function calc() {
 
     ${stepRow(
       `שכר ברוטו <b>בסיום</b> קורס קצינים (${stage3Text})`,
-      s3Salary
+      s3Salary,
+      "",
+      "שלב 3 – סיום קורס קצינים"
     )}
 
-  `;
+`;
 
   if (role) {
 
@@ -950,16 +967,19 @@ function calc() {
 
     html += `
 
-      <div class="line diff-line">
-        ${diffHtml(delta34 ?? 0)}
-      </div>
+      ${delta34 !== null && delta34 > 0 ? `
+        <div class="line diff-line">
+          ${diffHtml(delta34)}
+        </div>
+      ` : ""}
 
       ${stepRow(
         `שכר ברוטו לאחר מינוי (${stage4Text})`,
         s4Salary,
         appointmentIsLower
           ? "cancelled-salary"
-          : ""
+          : "",
+        "שלב 4 – לאחר מינוי"
       )}
 
       <div class="pay-box">
