@@ -1196,13 +1196,20 @@ function wireEvents() {
     fillProfile();
     syncCalcEnabled();
   };
+  let professionSearchTimer;
+
   els.profession.addEventListener("input", () => {
 
-    filterProfessions(els.profession.value);
+    clearTimeout(professionSearchTimer);
 
-    els.activity.value = "";
+    professionSearchTimer = setTimeout(() => {
 
-    profileChanged();
+      filterProfessions(els.profession.value);
+      els.activity.value = "";
+      profileChanged();
+
+    }, 250);
+
   });
   els.activity.addEventListener("change", profileChanged);
 
