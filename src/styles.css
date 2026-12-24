@@ -453,3 +453,46 @@ select:focus {
   margin-top: 18px;
 }
 
+@media print {
+
+  .summary-column,
+  .summary-card,
+  .results,
+  .calc {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    overflow: visible !important;
+  }
+
+  .print-title h1 {
+    font-size: 18pt !important;
+    margin: 0 !important;
+  }
+
+  .print-title {
+    margin-bottom: 3mm !important;
+  }
+
+  .summary-card {
+    padding: 4mm !important;
+  }
+
+  .calc {
+    gap: 0 !important;
+  }
+
+  .line {
+    padding: 2mm 3mm !important;
+    margin-bottom: 1.5mm !important;
+  }
+
+  .print-footer-wrap {
+    position: static !important;
+    margin-top: 4mm !important;
+  }
+
+}

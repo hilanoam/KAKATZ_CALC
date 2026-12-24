@@ -519,3 +519,41 @@ select:disabled{background:rgba(239,244,251,.76);color:#8b95a8;cursor:not-allowe
   margin-top: 18px;
 }
 
+@media print {
+
+  .result-stage {
+    margin-top: 4px !important;
+    break-inside: avoid !important;
+  }
+
+  .result-stage-title {
+    font-size: 12px !important;
+    padding: 4px 8px !important;
+    margin-bottom: 3px !important;
+    border-right-width: 3px !important;
+    line-height: 1.2 !important;
+  }
+
+  .calc {
+    display: block !important;
+    gap: 0 !important;
+  }
+
+  .page-shell {
+    min-height: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .print-footer-wrap {
+    position: static !important;
+    width: auto !important;
+    margin: 5mm 9mm 0 !important;
+  }
+
+  .summary-card {
+    padding: 4mm !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+}
